@@ -20,10 +20,10 @@ Package: multi-monitor-brightness-controller
 Architecture: all
 Depends: ${python3:Depends},
          ${misc:Depends},
+         ddcutil,
          python3-pyqt5,
          python3-qtpy,
          x11-xserver-utils
-Recommends: ddcutil
 Description: control brightness and color of multiple monitors
  Multi-Monitor Brightness Controller gives every connected monitor its own
  brightness and red/green/blue sliders, ordered as the monitors are arranged
@@ -31,7 +31,7 @@ Description: control brightness and color of multiple monitors
  settings can be saved and restored at startup.
  .
  Brightness is adjusted in software through xrandr (X11 sessions only).
- With ddcutil installed, monitors that support DDC/CI can have their real
- backlight brightness changed instead.
+ Monitors that support DDC/CI can have their real backlight brightness
+ changed instead, through ddcutil.
  .
  This is a fork of Brightness Controller by Amit Seal Ami.

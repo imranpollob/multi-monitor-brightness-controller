@@ -30,8 +30,8 @@ Then start **Multi-Monitor Brightness Controller** from the applications menu.
 
 ### From source (any distribution)
 
-Install `xrandr` (Debian/Ubuntu: `x11-xserver-utils`) and, optionally,
-`ddcutil`, then:
+Install `xrandr` and `ddcutil` (Debian/Ubuntu:
+`sudo apt install x11-xserver-utils ddcutil`), then:
 
 ```sh
 git clone https://github.com/imranpollob/multi-monitor-brightness-controller.git
@@ -60,7 +60,7 @@ python3 -m venv .venv
 | What | How | Notes |
 |---|---|---|
 | Brightness and color | `xrandr --brightness --gamma` | Software dimming of the picture. Works on any monitor, **X11 sessions only**. |
-| Hardware brightness (DDC) | `ddcutil setvcp 10` | Changes the monitor's real backlight. Needs `ddcutil`, the `i2c-dev` kernel module and a monitor with DDC/CI enabled. Laptop panels usually don't support it. |
+| Hardware brightness (DDC) | `ddcutil setvcp 10` | Changes the monitor's real backlight. Needs a monitor with DDC/CI enabled. Laptop panels usually don't support it. |
 
 Monitors are matched between `xrandr` and `ddcutil` by their EDID (manufacturer,
 model and serial number), so the right slider controls the right monitor even
@@ -73,11 +73,9 @@ when the two tools name the outputs differently.
 
 #### Setting up hardware brightness (DDC)
 
-```sh
-sudo apt install ddcutil
-sudo usermod -aG i2c $USER     # then log out and back in
-ddcutil detect                 # lists the monitors that support DDC/CI
-```
+Installing from the PPA installs `ddcutil` too, and nothing else is needed.
+For a source install, run `sudo apt install ddcutil` (or your distribution's
+equivalent). `ddcutil detect` lists the monitors that support DDC/CI.
 
 ### Wayland
 
