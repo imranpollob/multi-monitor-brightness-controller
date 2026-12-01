@@ -3,14 +3,15 @@
 Control the brightness and color of **every connected monitor** on Linux —
 two, three, four or more — from one window.
 
-![Three monitors, each with its own brightness and color sliders](docs/screenshot.png)
+![Three monitors, each with its own brightness, color temperature and color sliders](docs/screenshot.png)
 
 Most brightness tools on Linux handle only the laptop screen, or one external
 monitor at a time. This one gives each monitor its own panel:
 
 - **Per-monitor brightness** and **red / green / blue** balance
+- **Per-monitor color temperature** — make monitors of different brands look
+  the same — or apply one preset (candle, tungsten, daylight…) to all at once
 - Panels ordered **left to right** as your monitors are arranged
-- **Color temperature presets** (candle, tungsten, daylight…) applied to all monitors at once
 - **Hardware brightness over DDC/CI** with `ddcutil`, for monitors that support it
 - **Save / load settings**, and restore them automatically at startup
 - A `multi-monitor-brightness-reset` command to undo everything instantly
@@ -40,6 +41,20 @@ python3 -m venv .venv
 .venv/bin/multi-monitor-brightness-controller
 ```
 
+## Usage
+
+- **Brightness** — drag a monitor's Brightness slider.
+- **Color temperature for one monitor** — pick a preset in that monitor's panel.
+- **Color temperature for all monitors** — pick a preset in the
+  **Color Temperature (all monitors)** box on the right. It shows *Mixed*
+  when your monitors use different presets.
+- **Fine-tuning** — move a monitor's R, G or B slider; its preset then shows
+  *Custom*.
+- **Keep your settings** — **File → Save current as default** restores them
+  every time the app starts.
+- **Screen too dark to read?** Run `multi-monitor-brightness-reset` in a
+  terminal to put every monitor back to normal.
+
 ## How it works
 
 | What | How | Notes |
@@ -67,18 +82,23 @@ Settings are stored in `~/.config/multi-monitor-brightness-controller/settings`,
 one section per monitor:
 
 ```ini
-[general]
-temperature = Default
-
-[display DP-2]
-brightness = 80
+[display DP-0]
+brightness = 99
 red = 99
 green = 99
 blue = 99
+temperature = Default
+
+[display HDMI-0]
+brightness = 80
+red = 99
+green = 94
+blue = 87
+temperature = 3200K Halogen
 ```
 
-Settings files saved by the original Brightness Controller can be loaded with
-**File → Load settings**.
+Settings files from version 1.0 and from the original Brightness Controller
+can be loaded with **File → Load settings**.
 
 ## Development
 

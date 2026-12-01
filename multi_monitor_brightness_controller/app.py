@@ -23,7 +23,7 @@ import os
 import subprocess
 import threading
 from os import path, remove, makedirs
-from qtpy import QtGui, QtCore, QtWidgets
+from qtpy import QtGui, QtWidgets
 from qtpy.QtCore import QSize, Qt
 from qtpy.QtGui import QIcon
 from multi_monitor_brightness_controller import APP_ID, APP_NAME
@@ -54,6 +54,10 @@ TEMPERATURES = {
     '7000K Overcast Sky': (201, 226, 255),
     '20000K Clear Blue Sky': (64, 156, 255),
 }
+# shown when the R/G/B sliders were moved by hand
+CUSTOM = 'Custom'
+# shown in the "all monitors" box when monitors use different temperatures
+MIXED = 'Mixed'
 
 
 def slider_to_factor(value):
@@ -83,7 +87,10 @@ class DisplayPanel(QtWidgets.QGroupBox):
         self.ddc_value = None
         self.direct = False
         self.soft_brightness = SLIDER_MAX
+        self.temperature = 'Default'
         self._ddc_lock = threading.Lock()
+        # called with no arguments whenever this panel's temperature changes
+        self.on_temperature_changed = None
 
         self.brightness = self._slider()
         self.red = self._slider()
@@ -96,17 +103,23 @@ class DisplayPanel(QtWidgets.QGroupBox):
         self.model_label = QtWidgets.QLabel()
         self.model_label.setAlignment(Qt.AlignHCenter)
         layout.addWidget(self.model_label, 0, 0, 1, 4)
+        self.temperature_combo = QtWidgets.QComboBox(self)
+        self.temperature_combo.addItems(list(TEMPERATURES) + [CUSTOM])
+        self.temperature_combo.setToolTip(
+            "Color temperature of this monitor")
+        layout.addWidget(self.temperature_combo, 1, 0, 1, 4)
         for column, (slider, text) in enumerate(
                 ((self.brightness, "Brightness"), (self.red, "R"),
                  (self.green, "G"), (self.blue, "B"))):
-            layout.addWidget(slider, 1, column, Qt.AlignHCenter)
+            layout.addWidget(slider, 2, column, Qt.AlignHCenter)
             label = QtWidgets.QLabel(text)
             label.setAlignment(Qt.AlignHCenter)
-            layout.addWidget(label, 2, column)
+            layout.addWidget(label, 3, column)
 
         self.brightness.valueChanged[int].connect(self._brightness_changed)
         for slider in (self.red, self.green, self.blue):
-            slider.valueChanged[int].connect(self.apply)
+            slider.valueChanged[int].connect(self._color_changed)
+        self.temperature_combo.activated[str].connect(self.set_temperature)
         self._update_title()
         if info.get("x") is None:
             # connected but switched off: xrandr can not adjust it
@@ -192,13 +205,38 @@ class DisplayPanel(QtWidgets.QGroupBox):
                           [int(c * 100 / 255) for c in rgb])
         self.apply()
 
+    def set_temperature(self, name):
+        """applies a color temperature preset to this monitor"""
+        rgb = TEMPERATURES.get(name)
+        if rgb is None:
+            # "Custom" only describes hand-set sliders, nothing to apply
+            self._show_temperature(self.temperature)
+            return
+        self.set_rgb(rgb)
+        self._show_temperature(name)
+
+    def _color_changed(self, *_):
+        self.apply()
+        self._show_temperature(CUSTOM)
+
+    def _show_temperature(self, name):
+        if name not in TEMPERATURES:
+            name = CUSTOM
+        self.temperature = name
+        self.temperature_combo.setCurrentText(name)
+        if self.on_temperature_changed:
+            self.on_temperature_changed()
+
     def settings(self):
         """returns (brightness, red, green, blue) in the range 0 to 99"""
         return (self.soft_brightness, self.red.value(), self.green.value(),
                 self.blue.value())
 
-    def load(self, values):
-        """values - (brightness, red, green, blue) in the range 0 to 99"""
+    def load(self, values, temperature=None):
+        """
+        values - (brightness, red, green, blue) in the range 0 to 99
+        temperature - name of the preset these colors came from, if any
+        """
         values = [max(0, min(SLIDER_MAX, int(v))) for v in values]
         self.soft_brightness = values[0]
         sliders = [self.red, self.green, self.blue]
@@ -208,6 +246,7 @@ class DisplayPanel(QtWidgets.QGroupBox):
             values = values[1:]
         self._set_quietly(sliders, values)
         self.apply()
+        self._show_temperature(temperature or CUSTOM)
 
     @staticmethod
     def _set_quietly(sliders, values):
@@ -229,7 +268,6 @@ class MyApplication(QtWidgets.QMainWindow):
         self.about_widget = None
         self.help_widget = None
         self.APP = None
-        self.temperature = 'Default'
         self.default_config = default_config_path()
 
         self.ui = Ui_MainWindow()
@@ -302,6 +340,10 @@ class MyApplication(QtWidgets.QMainWindow):
             side.addWidget(widget)
         side.addStretch(1)
         ui.comboBox.setMaximumWidth(220)
+        ui.label_10.setText("Color Temperature\n(all monitors)")
+        ui.comboBox.addItem(MIXED)
+        for panel in self.panels:
+            panel.on_temperature_changed = self._sync_all_temperature
         ui.ddcutilsNotInstalled.setWordWrap(True)
         main_layout.addLayout(side)
 
@@ -449,12 +491,23 @@ class MyApplication(QtWidgets.QMainWindow):
 
     def combo_activated(self, text):
         """ Applies the selected color temperature to every display """
-        self.temperature = text
-        rgb = TEMPERATURES.get(text)
-        if rgb is None:
+        if text not in TEMPERATURES:
+            self._sync_all_temperature()
             return
         for panel in self.panels:
-            panel.set_rgb(rgb)
+            panel.set_temperature(text)
+        self._sync_all_temperature()
+
+    def _sync_all_temperature(self):
+        """
+        shows the common temperature of all displays in the "all monitors"
+        box, or "Mixed" when they differ
+        """
+        names = {panel.temperature for panel in self.panels}
+        shown = names.pop() if len(names) == 1 else MIXED
+        if shown not in TEMPERATURES:
+            shown = MIXED
+        self.ui.comboBox.setCurrentText(shown)
 
     def show_about(self):
         """ Shows the About widget"""
@@ -476,8 +529,9 @@ class MyApplication(QtWidgets.QMainWindow):
             return
         try:
             WriteConfig.write_configuration(
-                file_path, self.temperature,
-                [(panel.name, panel.settings()) for panel in self.panels])
+                file_path,
+                [(panel.name, panel.settings(), panel.temperature)
+                 for panel in self.panels])
             if default:
                 self.ui.actionClearDefault.setVisible(True)
         except OSError:
@@ -501,16 +555,6 @@ class MyApplication(QtWidgets.QMainWindow):
         else:
             return False
 
-    def _load_temperature(self, text='Default'):
-        """
-        Load current temperature settings
-        """
-        self.temperature = text
-        temperature_index = self.ui.comboBox.findText(
-            text, QtCore.Qt.MatchFixedString)
-        if temperature_index >= 0:
-            self.ui.comboBox.setCurrentIndex(temperature_index)
-
     def load_settings(self, location=None):
         """
         Load saved display settings. Displays are matched by name; settings
@@ -522,16 +566,15 @@ class MyApplication(QtWidgets.QMainWindow):
         if not file_path or not path.exists(file_path):
             return
         try:
-            temperature, entries = ReadConfig.read_configuration(file_path)
+            entries = ReadConfig.read_configuration(file_path)
         except Exception as e:
             self._show_error("Could not read settings: " + str(e))
             return
-        self._load_temperature(temperature)
 
         by_name = {panel.name: panel for panel in self.panels}
         xrandr_order = [by_name[name] for name in self.xrandr_order]
         used = set()
-        for position, (name, values) in enumerate(entries):
+        for position, (name, values, temperature) in enumerate(entries):
             panel = by_name.get(name)
             if panel is None and name is None and \
                     position < len(xrandr_order):
@@ -539,7 +582,8 @@ class MyApplication(QtWidgets.QMainWindow):
             if panel is None or panel.name in used:
                 continue
             used.add(panel.name)
-            panel.load(values)
+            panel.load(values, temperature)
+        self._sync_all_temperature()
 
 
 class LicenseForm(QtWidgets.QWidget):

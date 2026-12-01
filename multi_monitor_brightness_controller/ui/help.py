@@ -21,10 +21,15 @@ from qtpy import QtWidgets
 HELP_HTML = """
 <p>Every connected monitor gets its own panel, ordered left to right as the
 monitors are arranged on your desktop. Each panel has a <b>Brightness</b>
-slider and <b>R</b>, <b>G</b>, <b>B</b> sliders for the color balance.</p>
+slider, <b>R</b>, <b>G</b>, <b>B</b> sliders for the color balance, and its
+own <b>color temperature</b> preset.</p>
 
 <h3>Color Temperature</h3>
-<p>Applies a color temperature preset to all monitors at once.</p>
+<p>Pick a preset in a monitor's panel to change only that monitor, for
+example to make monitors of different brands look the same. The
+<b>Color Temperature (all monitors)</b> box on the right applies a preset to
+every monitor at once; it shows <i>Mixed</i> when they differ. Moving an
+R, G or B slider by hand marks that monitor as <i>Custom</i>.</p>
 
 <h3>Direct Control (DDC)</h3>
 <p>Changes the monitor's own backlight through DDC/CI instead of dimming the

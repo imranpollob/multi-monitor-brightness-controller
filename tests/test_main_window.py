@@ -209,3 +209,55 @@ def test_reset_restores_every_display(monkeypatch):
     assert [c[2] for c in calls] == ["DP-0", "HDMI-0", "DP-2"]
     assert all(c[3:] == ["--brightness", "1", "--gamma", "1:1:1"]
                for c in calls)
+
+
+def test_temperature_for_one_monitor_only(make_window):
+    window, commands = make_window(3)
+    left, middle, right = window.panels
+    middle.temperature_combo.setCurrentText("1900K Candle")
+    middle.temperature_combo.activated[str].emit("1900K Candle")
+    assert targets(commands) == ["DP-2"]
+    assert (middle.red.value(), middle.green.value(),
+            middle.blue.value()) == (99, 57, 16)
+    assert (left.blue.value(), right.blue.value()) == (99, 99)
+    assert [p.temperature for p in window.panels] == \
+        ["Default", "1900K Candle", "Default"]
+    assert window.ui.comboBox.currentText() == "Mixed"
+
+
+def test_all_monitors_box_follows_panels(make_window):
+    window, _ = make_window(2)
+    assert window.ui.comboBox.currentText() == "Default"
+    for panel in window.panels:
+        panel.set_temperature("3200K Halogen")
+    assert window.ui.comboBox.currentText() == "3200K Halogen"
+    window.combo_activated("Mixed")  # choosing "Mixed" changes nothing
+    assert [p.temperature for p in window.panels] == ["3200K Halogen"] * 2
+
+
+def test_moving_a_color_slider_marks_custom(make_window):
+    window, _ = make_window(2)
+    window.combo_activated("5200K Carbon Arc")
+    window.panels[0].green.setValue(40)
+    assert window.panels[0].temperature == "Custom"
+    assert window.panels[0].temperature_combo.currentText() == "Custom"
+    assert window.panels[1].temperature == "5200K Carbon Arc"
+    assert window.ui.comboBox.currentText() == "Mixed"
+    # picking "Custom" in a panel keeps the hand-set colors
+    window.panels[0].set_temperature("Custom")
+    assert window.panels[0].green.value() == 40
+
+
+def test_per_monitor_temperature_survives_save_and_load(make_window):
+    window, _ = make_window(3)
+    window.panels[0].set_temperature("1900K Candle")
+    window.panels[2].set_temperature("7000K Overcast Sky")
+    window.save_settings(True)
+
+    window, _ = make_window(3)
+    window.load_settings(window.default_config)
+    assert [p.temperature for p in window.panels] == \
+        ["1900K Candle", "Default", "7000K Overcast Sky"]
+    assert window.panels[2].temperature_combo.currentText() == \
+        "7000K Overcast Sky"
+    assert window.ui.comboBox.currentText() == "Mixed"

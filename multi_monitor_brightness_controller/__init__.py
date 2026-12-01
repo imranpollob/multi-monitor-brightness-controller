@@ -18,6 +18,6 @@
 
 APP_NAME = "Multi-Monitor Brightness Controller"
 APP_ID = "multi-monitor-brightness-controller"
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 HOMEPAGE = "https://github.com/imranpollob/multi-monitor-brightness-controller"
 UPSTREAM = "https://github.com/LordAmit/Brightness"

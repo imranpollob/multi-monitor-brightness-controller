@@ -24,10 +24,12 @@ DISPLAY_PREFIX = "display "
 def read_configuration(file_path):
     """
     reads configuration from given file path
-    returns (temperature, entries)
-    entries is a list of (display_name, (brightness, red, green, blue)).
+    returns a list of (display_name, (brightness, red, green, blue),
+    temperature).
+    temperature is the name of the color temperature preset the display
+    uses, or None when the file does not say.
     Files written by older versions store a "primary" and an optional
-    "secondary" display; their entries come first, in that order.
+    "secondary" display; their entries come first, in that order, and
     display_name is None when the file does not name the display.
     """
     config = configparser.RawConfigParser()
@@ -36,13 +38,16 @@ def read_configuration(file_path):
     if config.has_section("primary"):
         return _read_legacy(config)
 
-    temperature = config.get("general", "temperature", fallback="Default")
+    # version 1.0 stored a single temperature for all displays
+    shared = config.get("general", "temperature", fallback=None)
     entries = []
     for section in config.sections():
         if section.startswith(DISPLAY_PREFIX):
             entries.append((section[len(DISPLAY_PREFIX):],
-                            _read_values(config, section)))
-    return temperature, entries
+                            _read_values(config, section),
+                            config.get(section, "temperature",
+                                       fallback=shared)))
+    return entries
 
 
 def _read_values(config, section):
@@ -51,7 +56,7 @@ def _read_values(config, section):
 
 
 def _read_legacy(config):
-    temperature = config.get("primary", "temperature", fallback="Default")
+    temperature = config.get("primary", "temperature", fallback=None)
     sections = ["primary"]
     if config.getboolean("primary", "has_secondary", fallback=False) and \
             config.has_section("secondary"):
@@ -61,5 +66,5 @@ def _read_legacy(config):
         source = config.get(section, "source", fallback=None)
         if source in (None, "", "None", "Default"):
             source = None
-        entries.append((source, _read_values(config, section)))
-    return temperature, entries
+        entries.append((source, _read_values(config, section), temperature))
+    return entries

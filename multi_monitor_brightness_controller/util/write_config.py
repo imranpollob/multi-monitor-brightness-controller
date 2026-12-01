@@ -21,20 +21,20 @@ import configparser
 from multi_monitor_brightness_controller.util.read_config import DISPLAY_PREFIX
 
 
-def write_configuration(file_path, temperature, displays):
+def write_configuration(file_path, displays):
     """
     writes the configuration file as set in brightness controller
-    temperature - name of the selected color temperature
-    displays - list of (display_name, (brightness, red, green, blue))
+    displays - list of (display_name, (brightness, red, green, blue),
+    temperature)
     """
     config = configparser.RawConfigParser()
-    config["general"] = {"temperature": str(temperature)}
-    for name, (brightness, red, green, blue) in displays:
+    for name, (brightness, red, green, blue), temperature in displays:
         config[DISPLAY_PREFIX + name] = {
             "brightness": str(brightness),
             "red": str(red),
             "green": str(green),
             "blue": str(blue),
+            "temperature": str(temperature),
         }
     with open(file_path, "w") as configfile:
         config.write(configfile)
