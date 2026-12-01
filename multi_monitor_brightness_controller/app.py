@@ -83,6 +83,9 @@ class DisplayPanel(QtWidgets.QGroupBox):
         self.ddc_bus = None
         self.ddc_max = None
         self.ddc_value = None
+        # hardware brightness when DDC was switched on, restored when it is
+        # switched off again
+        self.ddc_restore_value = None
         self.direct = False
         self.soft_brightness = SLIDER_MAX
         self.temperature = 'Default'
@@ -191,10 +194,24 @@ class DisplayPanel(QtWidgets.QGroupBox):
         self.direct = enabled
         self.brightness.blockSignals(True)
         if enabled:
+            try:
+                # the monitor's own buttons may have changed it since startup;
+                # the lock waits for a write still in progress on this bus
+                with self._ddc_lock:
+                    self.ddc_value = DDC.get_brightness(self.ddc_bus)[0]
+            except Exception as e:
+                print("ddcutil getvcp failed on {}: {}".format(self.name, e))
+            self.ddc_restore_value = self.ddc_value
             self.brightness.setRange(0, 100)
             self.brightness.setValue(
                 int(round(self.ddc_value / self.ddc_max * 100)))
         else:
+            if self.ddc_restore_value is not None and \
+                    self.ddc_restore_value != self.ddc_value:
+                self.ddc_value = self.ddc_restore_value
+                threading.Thread(target=self._write_ddc,
+                                 args=(self.ddc_value,), daemon=True).start()
+            self.ddc_restore_value = None
             self.brightness.setRange(0, SLIDER_MAX)
             self.brightness.setValue(self.soft_brightness)
         self.brightness.blockSignals(False)
@@ -289,6 +306,11 @@ class MyApplication(QtWidgets.QMainWindow):
         self.setup_ddc()
         self.connect_handlers()
         self.setup_widgets()
+
+        # hardware brightness is the better way to dim, so use it whenever
+        # at least one monitor supports it
+        if self.ui.directControlBox.isEnabled():
+            self.ui.directControlBox.setChecked(True)
 
         if path.exists(self.default_config):
             self.load_settings(self.default_config)

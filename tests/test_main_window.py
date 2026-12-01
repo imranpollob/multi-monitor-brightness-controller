@@ -38,6 +38,10 @@ def make_window(app, monkeypatch, tmp_path):
                         lambda cmd: commands.append(" ".join(cmd.split())))
     monkeypatch.setattr(app_module, "default_config_path",
                         lambda: str(tmp_path / "settings"))
+    def no_real_ddc(bus):
+        raise RuntimeError("tests must not talk to real monitors")
+    monkeypatch.setattr(ddc, "get_brightness", no_real_ddc)
+    monkeypatch.setattr(ddc, "set_brightness", lambda bus, value: None)
     monkeypatch.setattr(ddc, "availability",
                         lambda: (False, "Install ddcutil for hardware brightness"))
 
@@ -132,11 +136,19 @@ def test_legacy_two_display_file(make_window, tmp_path):
     assert by_name["HDMI-0"] == (99, 99, 99, 99)
 
 
+def wait_for_ddc_threads():
+    import threading
+    for thread in threading.enumerate():
+        if thread.daemon and thread.is_alive():
+            thread.join(timeout=2)
+
+
 def test_direct_control_only_affects_ddc_displays(make_window, monkeypatch):
     window, commands = make_window(3)
     writes = []
     monkeypatch.setattr(ddc, "set_brightness",
                         lambda bus, value: writes.append((bus, value)))
+    monkeypatch.setattr(ddc, "get_brightness", lambda bus: (40, 80))
     ddc_panel = window.panels[1]
     ddc_panel.set_ddc(bus=7, current=40, maximum=80)
     window.panels[0].brightness.setValue(30)
@@ -150,14 +162,33 @@ def test_direct_control_only_affects_ddc_displays(make_window, monkeypatch):
 
     commands.clear()
     ddc_panel.brightness.setValue(100)
-    for thread in __import__("threading").enumerate():
-        if thread.daemon and thread.is_alive():
-            thread.join(timeout=2)
+    wait_for_ddc_threads()
     assert writes == [(7, 80)] and commands == []
 
+    # switching DDC off puts the backlight back where it was (40)
     window.ui.directControlBox.setChecked(False)
+    wait_for_ddc_threads()
+    assert writes == [(7, 80), (7, 40)]
+    assert ddc_panel.ddc_value == 40
     assert ddc_panel.brightness.value() == 99
     assert window.panels[0].brightness.value() == 30
+
+
+def test_ddc_rereads_monitor_when_switched_on(make_window, monkeypatch):
+    window, _ = make_window(2)
+    writes = []
+    monkeypatch.setattr(ddc, "set_brightness",
+                        lambda bus, value: writes.append((bus, value)))
+    panel = window.panels[0]
+    panel.set_ddc(bus=3, current=20, maximum=100)
+    # changed with the monitor's buttons after the app started
+    monkeypatch.setattr(ddc, "get_brightness", lambda bus: (65, 100))
+    panel.set_direct(True)
+    assert panel.brightness.value() == 65
+    # switching off without moving the slider sends nothing to the monitor
+    panel.set_direct(False)
+    wait_for_ddc_threads()
+    assert writes == []
 
 
 def test_failing_output_does_not_stop_the_others(make_window, monkeypatch):
@@ -266,3 +297,29 @@ def test_temperature_dropdown_sits_under_the_sliders(make_window):
     combos = window.centralWidget().findChildren(QtWidgets.QComboBox)
     assert sorted(id(c) for c in combos) == \
         sorted(id(p.temperature_combo) for p in window.panels)
+
+
+def test_hardware_brightness_is_on_by_default(app, monkeypatch, tmp_path):
+    monkeypatch.setattr(executor, "execute_command", lambda cmd: None)
+    monkeypatch.setattr(app_module, "default_config_path",
+                        lambda: str(tmp_path / "settings"))
+    monkeypatch.setattr(check_displays, "query_xrandr",
+                        lambda verbose=False: xrandr_output(3))
+    monkeypatch.setattr(ddc, "availability", lambda: (True, None))
+    monkeypatch.setattr(ddc, "detect", lambda: ddc.parse_detect(
+        "Display 1\n   I2C bus:  /dev/i2c-5\n"
+        "   DRM connector:           card1-DP-2\n"))
+    monkeypatch.setattr(ddc, "get_brightness", lambda bus: (40, 100))
+    monkeypatch.setattr(ddc, "set_brightness", lambda bus, value: None)
+    window = app_module.MyApplication()
+    assert window.ui.directControlBox.isChecked()
+    by_name = {p.name: p for p in window.panels}
+    assert by_name["DP-2"].direct and by_name["DP-2"].brightness.value() == 40
+    # monitors without DDC keep using software brightness
+    assert not by_name["DP-0"].direct and not by_name["HDMI-0"].direct
+
+
+def test_hardware_brightness_off_when_unavailable(make_window):
+    window, _ = make_window(3)
+    assert not window.ui.directControlBox.isChecked()
+    assert not window.ui.directControlBox.isEnabled()

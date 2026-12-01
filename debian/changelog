@@ -8,6 +8,8 @@ multi-monitor-brightness-controller (1.1.0~noble1) noble; urgency=medium
     1.0.0 and the original Brightness Controller still load.
   * ddcutil is now a required dependency, so hardware brightness works
     without extra setup.
+  * Hardware brightness is switched on by default when a monitor supports
+    it; switching it off restores each monitor's backlight.
 
  -- imran pollob <polboy777@gmail.com>  Tue, 01 Dec 2026 17:31:17 -0500
 

@@ -33,8 +33,9 @@ by hand shows <i>Custom</i>.</p>
 <p>Changes the monitor's own backlight through DDC/CI, like pressing the
 buttons on the monitor, instead of dimming the picture in software. Requires
 <code>ddcutil</code> and a monitor that supports DDC/CI; laptop screens
-usually do not. Monitors that cannot be controlled this way keep using
-software brightness.</p>
+usually do not. It is switched on automatically when a monitor supports it;
+monitors that cannot be controlled this way keep using software brightness.
+Switching it off puts each backlight back where it was.</p>
 
 <h3>Save / Load Settings</h3>
 <p>Saves the brightness and color of every monitor to a file, and loads it

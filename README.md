@@ -48,8 +48,10 @@ python3 -m venv .venv
   panel. Each monitor has its own.
 - **Fine-tuning** — move a monitor's R, G or B slider; its Temperature then
   shows *Custom*.
-- **Hardware brightness (DDC)** — tick the box at the bottom to change the
-  monitor's real backlight instead of dimming the picture (see below).
+- **Hardware brightness (DDC)** — on by default for monitors that support it:
+  their Brightness slider changes the real backlight instead of dimming the
+  picture (see below). Untick the box at the bottom to use software dimming;
+  the backlight then goes back to where it was.
 - **Keep your settings** — **File → Save current as default** restores them
   every time the app starts.
 - **Screen too dark to read?** Run `multi-monitor-brightness-reset` in a
