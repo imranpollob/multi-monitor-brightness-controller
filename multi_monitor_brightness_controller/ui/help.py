@@ -21,21 +21,20 @@ from qtpy import QtWidgets
 HELP_HTML = """
 <p>Every connected monitor gets its own panel, ordered left to right as the
 monitors are arranged on your desktop. Each panel has a <b>Brightness</b>
-slider, <b>R</b>, <b>G</b>, <b>B</b> sliders for the color balance, and its
-own <b>color temperature</b> preset.</p>
+slider, <b>R</b>, <b>G</b>, <b>B</b> sliders for the color balance, and a
+<b>Temperature</b> preset.</p>
 
-<h3>Color Temperature</h3>
-<p>Pick a preset in a monitor's panel to change only that monitor, for
-example to make monitors of different brands look the same. The
-<b>Color Temperature (all monitors)</b> box on the right applies a preset to
-every monitor at once; it shows <i>Mixed</i> when they differ. Moving an
-R, G or B slider by hand marks that monitor as <i>Custom</i>.</p>
+<h3>Temperature</h3>
+<p>Applies a color temperature preset to that monitor only, for example to
+make monitors of different brands look the same. Moving an R, G or B slider
+by hand shows <i>Custom</i>.</p>
 
-<h3>Direct Control (DDC)</h3>
-<p>Changes the monitor's own backlight through DDC/CI instead of dimming the
-picture in software. Requires <code>ddcutil</code> and a monitor that
-supports DDC/CI; laptop screens usually do not. Monitors that cannot be
-controlled this way keep using software brightness.</p>
+<h3>Hardware brightness (DDC)</h3>
+<p>Changes the monitor's own backlight through DDC/CI, like pressing the
+buttons on the monitor, instead of dimming the picture in software. Requires
+<code>ddcutil</code> and a monitor that supports DDC/CI; laptop screens
+usually do not. Monitors that cannot be controlled this way keep using
+software brightness.</p>
 
 <h3>Save / Load Settings</h3>
 <p>Saves the brightness and color of every monitor to a file, and loads it

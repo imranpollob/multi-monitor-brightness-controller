@@ -1,7 +1,9 @@
 multi-monitor-brightness-controller (1.1.0~noble1) noble; urgency=medium
 
-  * Color temperature can be set per monitor; the existing preset box
-    now applies to all monitors and shows "Mixed" when they differ.
+  * Color temperature is set per monitor, with a "Temperature" dropdown
+    under each monitor's sliders. The shared temperature box is removed.
+  * "Direct Control (DDC)" is renamed "Hardware brightness (DDC)" and
+    moved to the bottom of the window.
   * Each monitor's temperature is saved in the settings file; files from
     1.0.0 and the original Brightness Controller still load.
 

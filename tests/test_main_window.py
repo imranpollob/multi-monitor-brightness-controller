@@ -50,6 +50,12 @@ def make_window(app, monkeypatch, tmp_path):
     return make
 
 
+def write_settings(file_path, names):
+    from multi_monitor_brightness_controller.util import write_config
+    write_config.write_configuration(
+        file_path, [(name, (50, 99, 99, 99), "Default") for name in names])
+
+
 def targets(commands):
     return [re.search(r"--output (\S+)", c).group(1) for c in commands]
 
@@ -75,15 +81,6 @@ def test_three_displays_ordered_left_to_right(make_window):
     window, _ = make_window(3)
     assert [p.name for p in window.panels] == ["DP-0", "DP-2", "HDMI-0"]
     assert "(primary)" in window.panels[1].title()
-
-
-def test_temperature_applies_to_every_display(make_window):
-    window, commands = make_window(3)
-    window.combo_activated("1900K Candle")
-    assert sorted(targets(commands)) == sorted(["DP-0", "HDMI-0", "DP-2"])
-    for panel in window.panels:
-        assert (panel.red.value(), panel.green.value(),
-                panel.blue.value()) == (99, 57, 16)
 
 
 def test_slider_extremes(make_window):
@@ -173,7 +170,8 @@ def test_failing_output_does_not_stop_the_others(make_window, monkeypatch):
             raise subprocess.CalledProcessError(1, cmd)
         reached.append(" ".join(cmd.split()))
     monkeypatch.setattr(executor, "execute_command", execute)
-    window.combo_activated("3200K Halogen")
+    write_settings(window.default_config, ["DP-0", "HDMI-0", "DP-2"])
+    window.load_settings(window.default_config)
     assert sorted(targets(reached)) == ["DP-0", "DP-2"]
 
 
@@ -187,7 +185,8 @@ def test_connected_but_disabled_output_is_not_driven(make_window,
     monkeypatch.setattr(executor, "execute_command", commands.append)
     off = next(p for p in window.panels if p.name == "eDP-1")
     assert not off.isEnabled()
-    window.combo_activated("1900K Candle")
+    write_settings(window.default_config, ["DP-0", "HDMI-0", "eDP-1"])
+    window.load_settings(window.default_config)
     assert "eDP-1" not in " ".join(commands)
     assert len(commands) == 2
 
@@ -222,27 +221,16 @@ def test_temperature_for_one_monitor_only(make_window):
     assert (left.blue.value(), right.blue.value()) == (99, 99)
     assert [p.temperature for p in window.panels] == \
         ["Default", "1900K Candle", "Default"]
-    assert window.ui.comboBox.currentText() == "Mixed"
-
-
-def test_all_monitors_box_follows_panels(make_window):
-    window, _ = make_window(2)
-    assert window.ui.comboBox.currentText() == "Default"
-    for panel in window.panels:
-        panel.set_temperature("3200K Halogen")
-    assert window.ui.comboBox.currentText() == "3200K Halogen"
-    window.combo_activated("Mixed")  # choosing "Mixed" changes nothing
-    assert [p.temperature for p in window.panels] == ["3200K Halogen"] * 2
 
 
 def test_moving_a_color_slider_marks_custom(make_window):
     window, _ = make_window(2)
-    window.combo_activated("5200K Carbon Arc")
+    for panel in window.panels:
+        panel.set_temperature("5200K Carbon Arc")
     window.panels[0].green.setValue(40)
     assert window.panels[0].temperature == "Custom"
     assert window.panels[0].temperature_combo.currentText() == "Custom"
     assert window.panels[1].temperature == "5200K Carbon Arc"
-    assert window.ui.comboBox.currentText() == "Mixed"
     # picking "Custom" in a panel keeps the hand-set colors
     window.panels[0].set_temperature("Custom")
     assert window.panels[0].green.value() == 40
@@ -260,4 +248,21 @@ def test_per_monitor_temperature_survives_save_and_load(make_window):
         ["1900K Candle", "Default", "7000K Overcast Sky"]
     assert window.panels[2].temperature_combo.currentText() == \
         "7000K Overcast Sky"
-    assert window.ui.comboBox.currentText() == "Mixed"
+
+
+def test_temperature_dropdown_sits_under_the_sliders(make_window):
+    window, _ = make_window(3)
+    QtWidgets.QApplication.processEvents()
+    for panel in window.panels:
+        layout = panel.layout()
+        combo_row = layout.getItemPosition(
+            layout.indexOf(panel.temperature_combo))[0]
+        slider_row = layout.getItemPosition(
+            layout.indexOf(panel.brightness))[0]
+        assert combo_row > slider_row
+        labels = [w.text() for w in panel.findChildren(QtWidgets.QLabel)]
+        assert "Temperature" in labels
+    # only the per-monitor dropdowns remain, no "all monitors" box
+    combos = window.centralWidget().findChildren(QtWidgets.QComboBox)
+    assert sorted(id(c) for c in combos) == \
+        sorted(id(p.temperature_combo) for p in window.panels)

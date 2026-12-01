@@ -9,8 +9,8 @@ Most brightness tools on Linux handle only the laptop screen, or one external
 monitor at a time. This one gives each monitor its own panel:
 
 - **Per-monitor brightness** and **red / green / blue** balance
-- **Per-monitor color temperature** — make monitors of different brands look
-  the same — or apply one preset (candle, tungsten, daylight…) to all at once
+- **Per-monitor color temperature** presets (candle, tungsten, daylight…) —
+  make monitors of different brands look the same
 - Panels ordered **left to right** as your monitors are arranged
 - **Hardware brightness over DDC/CI** with `ddcutil`, for monitors that support it
 - **Save / load settings**, and restore them automatically at startup
@@ -44,12 +44,12 @@ python3 -m venv .venv
 ## Usage
 
 - **Brightness** — drag a monitor's Brightness slider.
-- **Color temperature for one monitor** — pick a preset in that monitor's panel.
-- **Color temperature for all monitors** — pick a preset in the
-  **Color Temperature (all monitors)** box on the right. It shows *Mixed*
-  when your monitors use different presets.
-- **Fine-tuning** — move a monitor's R, G or B slider; its preset then shows
-  *Custom*.
+- **Color temperature** — pick a preset under **Temperature** in a monitor's
+  panel. Each monitor has its own.
+- **Fine-tuning** — move a monitor's R, G or B slider; its Temperature then
+  shows *Custom*.
+- **Hardware brightness (DDC)** — tick the box at the bottom to change the
+  monitor's real backlight instead of dimming the picture (see below).
 - **Keep your settings** — **File → Save current as default** restores them
   every time the app starts.
 - **Screen too dark to read?** Run `multi-monitor-brightness-reset` in a
@@ -60,15 +60,24 @@ python3 -m venv .venv
 | What | How | Notes |
 |---|---|---|
 | Brightness and color | `xrandr --brightness --gamma` | Software dimming of the picture. Works on any monitor, **X11 sessions only**. |
-| Direct Control (DDC) | `ddcutil setvcp 10` | Changes the monitor's real backlight. Needs `ddcutil`, the `i2c-dev` kernel module and a monitor with DDC/CI enabled. Laptop panels usually don't support it. |
+| Hardware brightness (DDC) | `ddcutil setvcp 10` | Changes the monitor's real backlight. Needs `ddcutil`, the `i2c-dev` kernel module and a monitor with DDC/CI enabled. Laptop panels usually don't support it. |
 
 Monitors are matched between `xrandr` and `ddcutil` by their EDID (manufacturer,
 model and serial number), so the right slider controls the right monitor even
 when the two tools name the outputs differently.
 
-> **Status:** the xrandr path is tested on a real three-monitor setup. The DDC
-> path is covered by tests with recorded `ddcutil` output but has not yet been
-> tested on real DDC hardware — reports are welcome.
+> **Tested on:** a three-monitor NVIDIA setup (two Dell, one ViewSonic) on
+> Linux Mint 22. Software brightness works on all three; hardware brightness
+> (DDC) works on the monitors that answer DDC/CI. If a monitor is listed as
+> "Invalid display" by `ddcutil detect`, enable DDC/CI in its on-screen menu.
+
+#### Setting up hardware brightness (DDC)
+
+```sh
+sudo apt install ddcutil
+sudo usermod -aG i2c $USER     # then log out and back in
+ddcutil detect                 # lists the monitors that support DDC/CI
+```
 
 ### Wayland
 
