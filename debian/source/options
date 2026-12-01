@@ -1,0 +1,6 @@
+tar-ignore
+tar-ignore = ".venv"
+tar-ignore = "venv"
+tar-ignore = ".pytest_cache"
+tar-ignore = "__pycache__"
+tar-ignore = "*.egg-info"

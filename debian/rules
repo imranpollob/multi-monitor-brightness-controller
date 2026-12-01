@@ -1,0 +1,8 @@
+#!/usr/bin/make -f
+
+export PYBUILD_NAME=multi-monitor-brightness-controller
+export PYBUILD_TEST_ARGS={dir}/tests
+export QT_QPA_PLATFORM=offscreen
+
+%:
+	dh $@ --with python3 --buildsystem=pybuild

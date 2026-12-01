@@ -1,0 +1,10 @@
+multi-monitor-brightness-controller (1.0.0~noble1) noble; urgency=medium
+
+  * Initial release, forked from Brightness Controller (LordAmit/Brightness
+    at commit dab46e3).
+  * One brightness/RGB panel per connected monitor instead of a fixed
+    primary/secondary pair.
+  * DDC/CI monitors matched by EDID and addressed by I2C bus.
+  * Per-monitor settings file; old Brightness Controller files still load.
+
+ -- imran pollob <polboy777@gmail.com>  Tue, 01 Dec 2026 16:41:21 -0500

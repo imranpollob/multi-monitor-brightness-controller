@@ -1,0 +1,26 @@
+.TH MULTI-MONITOR-BRIGHTNESS-CONTROLLER 1 "December 2026" "1.0.0" "User Commands"
+.SH NAME
+multi-monitor-brightness-controller \- control brightness and color of every connected monitor
+.SH SYNOPSIS
+.B multi-monitor-brightness-controller
+.SH DESCRIPTION
+Opens a window with one panel per connected monitor, ordered left to right as
+the monitors are arranged. Each panel has brightness and red, green and blue
+sliders. Color temperature presets apply to all monitors at once.
+.PP
+Brightness and color are changed in software with
+.BR xrandr (1),
+which requires an X11 session. If
+.BR ddcutil (1)
+is installed, monitors that support DDC/CI can have their backlight changed
+instead by enabling \fBDirect Control (DDC)\fR.
+.SH FILES
+.TP
+.I ~/.config/multi-monitor-brightness-controller/settings
+Settings restored at startup (\fBFile \(-> Save current as default\fR).
+.SH SEE ALSO
+.BR multi-monitor-brightness-reset (1),
+.BR xrandr (1),
+.BR ddcutil (1)
+.SH HOMEPAGE
+https://github.com/imranpollob/multi-monitor-brightness-controller

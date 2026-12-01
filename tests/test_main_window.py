@@ -1,0 +1,211 @@
+import os
+import re
+
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+QtWidgets = pytest.importorskip("qtpy.QtWidgets")
+
+from multi_monitor_brightness_controller import app as app_module  # noqa: E402,E501
+from multi_monitor_brightness_controller.util import executor, ddc  # noqa: E402
+from multi_monitor_brightness_controller.util import check_displays  # noqa: E402
+
+NAMES = ["DP-0", "HDMI-0", "DP-2", "DP-4"]
+# x positions: xrandr lists DP-0, HDMI-0, DP-2, DP-4 but they are arranged
+# DP-0, DP-2, HDMI-0, DP-4 from left to right
+POSITIONS = [0, 3000, 1080, 4920]
+
+
+def xrandr_output(count):
+    lines = ["Screen 0: minimum 8 x 8, current 4920 x 1920"]
+    for name, x in list(zip(NAMES, POSITIONS))[:count]:
+        lines.append("%s connected %s1920x1080+%d+0 (normal) 1mm x 1mm" %
+                     (name, "primary " if name == "DP-2" else "", x))
+        lines.append("   1920x1080     60.00*+")
+    lines.append("DP-5 disconnected (normal left inverted right)")
+    return "\n".join(lines) + "\n"
+
+
+@pytest.fixture(scope="module")
+def app():
+    return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+
+
+@pytest.fixture
+def make_window(app, monkeypatch, tmp_path):
+    commands = []
+    monkeypatch.setattr(executor, "execute_command",
+                        lambda cmd: commands.append(" ".join(cmd.split())))
+    monkeypatch.setattr(app_module, "default_config_path",
+                        lambda: str(tmp_path / "settings"))
+    monkeypatch.setattr(ddc, "availability",
+                        lambda: (False, "Install ddcutil for direct control"))
+
+    def make(count):
+        monkeypatch.setattr(check_displays, "query_xrandr",
+                            lambda verbose=False: xrandr_output(count))
+        window = app_module.MyApplication()
+        commands.clear()
+        return window, commands
+    return make
+
+
+def targets(commands):
+    return [re.search(r"--output (\S+)", c).group(1) for c in commands]
+
+
+@pytest.mark.parametrize("count", [1, 2, 3, 4])
+def test_one_panel_per_display_each_driving_its_own_output(make_window,
+                                                           count):
+    window, commands = make_window(count)
+    expected = check_displays.sort_left_to_right(
+        check_displays.extract_display_info(xrandr_output(count)))
+    assert [p.name for p in window.panels] == [d["name"] for d in expected]
+
+    for panel in window.panels:
+        commands.clear()
+        panel.brightness.setValue(49)
+        panel.red.setValue(0)
+        assert targets(commands) == [panel.name, panel.name]
+        assert commands[-1] == ("xrandr --output %s --brightness 0.5 "
+                                "--gamma 0.01:1.0:1.0" % panel.name)
+
+
+def test_three_displays_ordered_left_to_right(make_window):
+    window, _ = make_window(3)
+    assert [p.name for p in window.panels] == ["DP-0", "DP-2", "HDMI-0"]
+    assert "(primary)" in window.panels[1].title()
+
+
+def test_temperature_applies_to_every_display(make_window):
+    window, commands = make_window(3)
+    window.combo_activated("1900K Candle")
+    assert sorted(targets(commands)) == sorted(["DP-0", "HDMI-0", "DP-2"])
+    for panel in window.panels:
+        assert (panel.red.value(), panel.green.value(),
+                panel.blue.value()) == (99, 57, 16)
+
+
+def test_slider_extremes(make_window):
+    window, commands = make_window(1)
+    panel = window.panels[0]
+    panel.brightness.setValue(0)
+    assert "--brightness 0.01 " in commands[-1]
+    panel.brightness.setValue(99)
+    assert "--brightness 1.0 " in commands[-1]
+
+
+def test_save_and_load_round_trip(make_window, tmp_path):
+    window, commands = make_window(3)
+    window.panels[2].brightness.setValue(30)
+    window.panels[0].blue.setValue(40)
+    window.save_settings(True)
+    assert os.path.exists(window.default_config)
+
+    window, commands = make_window(3)
+    window.load_settings(window.default_config)
+    by_name = {p.name: p.settings() for p in window.panels}
+    assert by_name["HDMI-0"] == (30, 99, 99, 99)
+    assert by_name["DP-0"] == (99, 99, 99, 40)
+    assert by_name["DP-2"] == (99, 99, 99, 99)
+
+
+def test_load_ignores_unplugged_displays(make_window, tmp_path):
+    window, _ = make_window(4)
+    window.panels[3].brightness.setValue(10)  # DP-4
+    window.save_settings(True)
+    window, commands = make_window(2)
+    window.load_settings(window.default_config)
+    assert "DP-4" not in targets(commands)
+
+
+def test_legacy_two_display_file(make_window, tmp_path):
+    legacy = tmp_path / "legacy"
+    legacy.write_text(
+        "[primary]\nhas_secondary = True\nbrightness = 50\nred = 60\n"
+        "green = 70\nblue = 80\nsource = Default\ntemperature = Default\n"
+        "[secondary]\nbrightness = 20\nred = 99\ngreen = 99\nblue = 99\n"
+        "source = DP-2\ntemperature = Default\n")
+    window, _ = make_window(3)
+    window.load_settings(str(legacy))
+    by_name = {p.name: p.settings() for p in window.panels}
+    # unnamed primary falls back to the first display in xrandr order
+    assert by_name["DP-0"] == (50, 60, 70, 80)
+    assert by_name["DP-2"] == (20, 99, 99, 99)
+    assert by_name["HDMI-0"] == (99, 99, 99, 99)
+
+
+def test_direct_control_only_affects_ddc_displays(make_window, monkeypatch):
+    window, commands = make_window(3)
+    writes = []
+    monkeypatch.setattr(ddc, "set_brightness",
+                        lambda bus, value: writes.append((bus, value)))
+    ddc_panel = window.panels[1]
+    ddc_panel.set_ddc(bus=7, current=40, maximum=80)
+    window.panels[0].brightness.setValue(30)
+
+    window.ui.directControlBox.setEnabled(True)
+    window.ui.directControlBox.setChecked(True)
+    assert ddc_panel.direct and not window.panels[0].direct
+    assert ddc_panel.brightness.value() == 50
+    # xrandr brightness of the DDC display is reset, others are untouched
+    assert commands[-1].startswith("xrandr --output DP-2 --brightness 1.0 ")
+
+    commands.clear()
+    ddc_panel.brightness.setValue(100)
+    for thread in __import__("threading").enumerate():
+        if thread.daemon and thread.is_alive():
+            thread.join(timeout=2)
+    assert writes == [(7, 80)] and commands == []
+
+    window.ui.directControlBox.setChecked(False)
+    assert ddc_panel.brightness.value() == 99
+    assert window.panels[0].brightness.value() == 30
+
+
+def test_failing_output_does_not_stop_the_others(make_window, monkeypatch):
+    import subprocess
+    window, _ = make_window(3)
+    reached = []
+
+    def execute(cmd):
+        if "--output HDMI-0" in cmd:
+            raise subprocess.CalledProcessError(1, cmd)
+        reached.append(" ".join(cmd.split()))
+    monkeypatch.setattr(executor, "execute_command", execute)
+    window.combo_activated("3200K Halogen")
+    assert sorted(targets(reached)) == ["DP-0", "DP-2"]
+
+
+def test_connected_but_disabled_output_is_not_driven(make_window,
+                                                      monkeypatch):
+    monkeypatch.setattr(
+        check_displays, "query_xrandr", lambda verbose=False:
+        xrandr_output(2) + "eDP-1 connected (normal left inverted right)\n")
+    window = app_module.MyApplication()
+    commands = []
+    monkeypatch.setattr(executor, "execute_command", commands.append)
+    off = next(p for p in window.panels if p.name == "eDP-1")
+    assert not off.isEnabled()
+    window.combo_activated("1900K Candle")
+    assert "eDP-1" not in " ".join(commands)
+    assert len(commands) == 2
+
+
+def test_settings_live_in_own_config_directory(monkeypatch, tmp_path):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    assert app_module.default_config_path() == str(
+        tmp_path / "multi-monitor-brightness-controller" / "settings")
+
+
+def test_reset_restores_every_display(monkeypatch):
+    from multi_monitor_brightness_controller import reset
+    calls = []
+    monkeypatch.setattr(check_displays, "query_xrandr",
+                        lambda verbose=False: xrandr_output(3))
+    monkeypatch.setattr(reset.subprocess, "run",
+                        lambda args, check: calls.append(args))
+    reset.main()
+    assert [c[2] for c in calls] == ["DP-0", "HDMI-0", "DP-2"]
+    assert all(c[3:] == ["--brightness", "1", "--gamma", "1:1:1"]
+               for c in calls)

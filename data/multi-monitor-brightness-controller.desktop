@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Multi-Monitor Brightness Controller
+GenericName=Monitor Brightness
+Comment=Adjust brightness and color of each connected monitor
+Exec=multi-monitor-brightness-controller
+Icon=multi-monitor-brightness-controller
+Terminal=false
+Categories=Utility;Settings;HardwareSettings;Qt;
+Keywords=brightness;monitor;display;screen;dim;gamma;color;temperature;ddc;
+StartupWMClass=multi-monitor-brightness-controller

@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "multi-monitor-brightness-controller"
+dynamic = ["version"]
+description = "Control the brightness and color of every connected monitor on Linux (X11), with optional DDC/CI hardware brightness."
+readme = "README.md"
+license = { text = "GPL-3.0-or-later" }
+authors = [{ name = "Imran Pollob" }]
+requires-python = ">=3.9"
+dependencies = ["QtPy>=2.0", "PyQt5>=5.15"]
+keywords = ["brightness", "multi-monitor", "multiple monitors", "external monitor",
+            "xrandr", "ddcutil", "ddc", "linux", "gamma", "color temperature"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: X11 Applications :: Qt",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: Desktop Environment",
+    "Topic :: System :: Hardware",
+]
+
+[project.urls]
+Homepage = "https://github.com/imranpollob/multi-monitor-brightness-controller"
+Issues = "https://github.com/imranpollob/multi-monitor-brightness-controller/issues"
+"Based on" = "https://github.com/LordAmit/Brightness"
+
+[project.gui-scripts]
+multi-monitor-brightness-controller = "multi_monitor_brightness_controller.app:main"
+
+[project.scripts]
+multi-monitor-brightness-reset = "multi_monitor_brightness_controller.reset:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "multi_monitor_brightness_controller.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["multi_monitor_brightness_controller*"]
+
+[tool.setuptools.package-data]
+"multi_monitor_brightness_controller.icons" = ["*.svg"]
+"multi_monitor_brightness_controller.ui" = ["*.ui"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
