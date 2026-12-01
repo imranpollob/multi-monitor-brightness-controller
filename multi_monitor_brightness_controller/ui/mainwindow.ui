@@ -419,7 +419,7 @@
         </font>
        </property>
        <property name="text">
-        <string>install ddcutil for direct control</string>
+        <string>Install ddcutil for hardware brightness</string>
        </property>
       </widget>
      </item>

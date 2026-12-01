@@ -39,7 +39,7 @@ def make_window(app, monkeypatch, tmp_path):
     monkeypatch.setattr(app_module, "default_config_path",
                         lambda: str(tmp_path / "settings"))
     monkeypatch.setattr(ddc, "availability",
-                        lambda: (False, "Install ddcutil for direct control"))
+                        lambda: (False, "Install ddcutil for hardware brightness"))
 
     def make(count):
         monkeypatch.setattr(check_displays, "query_xrandr",

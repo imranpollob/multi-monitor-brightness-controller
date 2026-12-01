@@ -72,7 +72,7 @@ def default_config_path():
 class DisplayPanel(QtWidgets.QGroupBox):
     """
     Brightness and RGB sliders for a single display.
-    Uses xrandr (software) by default, ddcutil when direct control is on
+    Uses xrandr (software) by default, ddcutil when hardware brightness (DDC) is on
     and the display could be matched to a DDC capable monitor.
     """
 
@@ -350,7 +350,7 @@ class MyApplication(QtWidgets.QMainWindow):
         self.adjustSize()
 
     def setup_ddc(self):
-        """matches displays to ddcutil monitors for direct control"""
+        """matches displays to ddcutil monitors for hardware brightness"""
         usable, message = DDC.availability()
         if not usable:
             self.ui.ddcutilsNotInstalled.setText(message)
@@ -377,7 +377,7 @@ class MyApplication(QtWidgets.QMainWindow):
             self.ui.ddcutilsNotInstalled.setVisible(
                 len(supported) != len(self.panels))
             self.ui.ddcutilsNotInstalled.setText(
-                "Direct control available for: " + ", ".join(supported))
+                "Available for: " + ", ".join(supported))
         else:
             self.ui.ddcutilsNotInstalled.setText(
                 "No DDC capable displays found")

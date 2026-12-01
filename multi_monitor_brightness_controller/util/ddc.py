@@ -44,9 +44,9 @@ def availability():
     try:
         version = _run(["ddcutil", "--version"])
     except (OSError, subprocess.SubprocessError):
-        return False, "Install ddcutil for direct control"
+        return False, "Install ddcutil for hardware brightness"
     if "ddcutil" not in version:
-        return False, "Install ddcutil for direct control"
+        return False, "Install ddcutil for hardware brightness"
     try:
         if "sudo modprobe" in _run(["ddcutil", "environment"], timeout=30):
             return False, "add i2c-dev to etc/modules-load.d"
